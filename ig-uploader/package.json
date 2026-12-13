@@ -1,0 +1,6 @@
+{
+  "name": "ig-uploader",
+  "private": true,
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" }
+}
