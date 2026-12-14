@@ -1,13 +1,15 @@
 // Instagram Reels uploader. Node 18+, no packages to install.
-// Set: IG_USER_ID, ACCESS_TOKEN, SITE_PASSWORD (12+ characters)
+// Set: ACCESS_TOKEN, SITE_PASSWORD (12+ characters)
+// IG_USER_ID is optional: if it is not a number, it is looked up by IG_USERNAME
 const http = require('http');
 const crypto = require('crypto');
 
 const { IG_USER_ID, ACCESS_TOKEN, SITE_PASSWORD, PORT = 3000 } = process.env;
+const IG_USERNAME = (process.env.IG_USERNAME || 'erlaotangshuipu').replace('@', '').toLowerCase();
 const GRAPH = process.env.GRAPH_URL || 'https://graph.facebook.com/v26.0';
 
-if (!IG_USER_ID || !ACCESS_TOKEN || !SITE_PASSWORD || SITE_PASSWORD.length < 12) {
-  console.error('Set IG_USER_ID, ACCESS_TOKEN and SITE_PASSWORD (12+ characters).');
+if (!ACCESS_TOKEN || !SITE_PASSWORD || SITE_PASSWORD.length < 12) {
+  console.error('Set ACCESS_TOKEN and SITE_PASSWORD (12+ characters).');
   process.exit(1);
 }
 
@@ -62,9 +64,20 @@ async function api(url, options = {}) {
   return data;
 }
 
+async function findUserId() {
+  if (/^\d+$/.test(IG_USER_ID || '')) return IG_USER_ID;
+  const { data } = await api(`${GRAPH}/me/accounts?fields=instagram_business_account{id,username}&limit=100`);
+  const found = data.map((page) => page.instagram_business_account).filter(Boolean);
+  const match = found.find((ig) => ig.username?.toLowerCase() === IG_USERNAME);
+  if (match) return match.id;
+  const names = found.map((ig) => '@' + ig.username).join(', ') || 'none';
+  throw new Error(`@${IG_USERNAME} not found for this token. Instagram accounts it can see: ${names}`);
+}
+
 async function postReel(req, caption, size) {
+  const userId = await findUserId();
   const params = new URLSearchParams({ media_type: 'REELS', upload_type: 'resumable', caption });
-  const box = await api(`${GRAPH}/${IG_USER_ID}/media?${params}`, { method: 'POST' });
+  const box = await api(`${GRAPH}/${userId}/media?${params}`, { method: 'POST' });
 
   // Stream the video from the phone straight to Meta
   await api(box.uri, {
@@ -78,7 +91,7 @@ async function postReel(req, caption, size) {
   for (let i = 0; i < 60; i++) {
     const { status_code } = await api(`${GRAPH}/${box.id}?fields=status_code`);
     if (status_code === 'FINISHED') {
-      await api(`${GRAPH}/${IG_USER_ID}/media_publish?creation_id=${box.id}`, { method: 'POST' });
+      await api(`${GRAPH}/${userId}/media_publish?creation_id=${box.id}`, { method: 'POST' });
       return;
     }
     if (status_code === 'ERROR' || status_code === 'EXPIRED') {

@@ -8,7 +8,8 @@ REEL UPLOADER - SETUP
    Use a long-lived token. Tokens can expire, so replace it if posting stops working.
 4. Put server.js on a Node 18+ host that uses HTTPS. Start command: node server.js
    Add these environment variables on the host:
-     IG_USER_ID      your Instagram user ID
+     IG_USER_ID      optional, looked up automatically if left out
+     IG_USERNAME     optional, default erlaotangshuipu
      ACCESS_TOKEN    your token
      SITE_PASSWORD   a long password, 12+ characters
 5. Open the host's link on your phone, choose a video, write a caption, Post now.
